@@ -36,9 +36,9 @@ def run_all_tests():
     graph = build_hitl_graph(checkpointer=memory)
 
     # -------------------------------------------------------------
-    # Test 1: Hard Rule (increase_credit_limit, confidence = 0.99)
+    # Test 1: Hard Policy Override (increase_credit_limit, confidence = 0.99)
     # -------------------------------------------------------------
-    print("\n[Test 1] Kiểm tra Hard Rule (Policy Override)...")
+    print("\n[Test 1] Kiểm tra Hard Policy Override (Risk Policy > Confidence)...")
     thread_id_1 = str(uuid.uuid4())
     config_1 = {"configurable": {"thread_id": thread_id_1}}
 
@@ -53,16 +53,16 @@ def run_all_tests():
     state_1 = graph.get_state(config_1)
 
     assert state_1.next == ("execute_high_risk_action",), (
-        f"LỖI: Hard Rule phải dừng trước 'execute_high_risk_action', thực tế next={state_1.next}"
+        f"LỖI: Hard Policy Override phải đưa vào Human-Review Path ('execute_high_risk_action'), thực tế next={state_1.next}"
     )
     assert state_1.values["proposed_action"] == "increase_credit_limit"
     assert state_1.values["confidence_score"] == 0.99
-    print("  -> PASSED: Hard Rule chặn thành công action rủi ro cao (dừng ở interrupt_before).")
+    print("  -> PASSED: Hard Policy chặn thành công action tài chính rủi ro cao (dừng ở Human-Review gate).")
 
     # -------------------------------------------------------------
-    # Test 2: Auto-Execute (send_email, confidence = 0.91)
+    # Test 2: Auto-Execution Path (send_email, confidence = 0.91 >= 0.85)
     # -------------------------------------------------------------
-    print("\n[Test 2] Kiểm tra Auto-Execute (send_email, confidence = 0.91)...")
+    print("\n[Test 2] Kiểm tra Auto-Execution Path (send_email, confidence = 0.91 >= 0.85)...")
     thread_id_2 = str(uuid.uuid4())
     config_2 = {"configurable": {"thread_id": thread_id_2}}
 
@@ -76,14 +76,14 @@ def run_all_tests():
     result_2 = graph.invoke(initial_input_2, config_2)
     state_2 = graph.get_state(config_2)
 
-    assert state_2.next == (), f"LỖI: Auto-Execute phải chạy đến END, thực tế next={state_2.next}"
+    assert state_2.next == (), f"LỖI: Auto-Execution Path phải chạy đến END, thực tế next={state_2.next}"
     assert state_2.values.get("human_decision") == "auto_executed"
-    print("  -> PASSED: Auto-Execute tự động hoàn thành action không cần can thiệp.")
+    print("  -> PASSED: Auto-Execution Path tự động hoàn thành action thỏa mãn điều kiện an toàn.")
 
     # -------------------------------------------------------------
-    # Test 3: Escalation (send_email, confidence = 0.82 < 0.85)
+    # Test 3: Escalation Path (send_email, confidence = 0.82 < 0.85)
     # -------------------------------------------------------------
-    print("\n[Test 3] Kiểm tra Escalation (send_email, confidence = 0.82 < 0.85)...")
+    print("\n[Test 3] Kiểm tra Escalation Path (send_email, confidence = 0.82 < 0.85)...")
     thread_id_3 = str(uuid.uuid4())
     config_3 = {"configurable": {"thread_id": thread_id_3}}
 
@@ -98,9 +98,10 @@ def run_all_tests():
     state_3 = graph.get_state(config_3)
 
     assert state_3.next == ("execute_high_risk_action",), (
-        f"LỖI: Escalation phải dừng trước 'execute_high_risk_action', thực tế next={state_3.next}"
+        f"LỖI: Escalation Path phải dừng tại Human-Review gate, thực tế next={state_3.next}"
     )
-    print("  -> PASSED: Escalation dừng đúng node chờ Human Review.")
+    print("  -> PASSED: Escalation Path kích hoạt chính xác khi confidence < threshold.")
+
 
     # -------------------------------------------------------------
     # Test 4: Resume Graph - APPROVE

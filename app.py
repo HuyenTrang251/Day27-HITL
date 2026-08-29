@@ -99,24 +99,25 @@ st.markdown("<div class='sub-header'>Lab 27 - Human-in-the-Loop Workflow kết h
 
 # Sidebar: Lựa chọn kịch bản & Thông tin cấu hình
 with st.sidebar:
-    st.header("⚙️ Cấu hình & Test Presets")
+    st.header("⚙️ Phân Luồng Nghiệp Vụ (Mental Model)")
     st.info("""
-    **Quy tắc nghiệp vụ cốt lõi:**
-    - 🔒 **Hard Rule:** `increase_credit_limit` luôn cần Human Review.
-    - ⚡ **Auto-Execute:** `confidence >= 0.85` & Low-risk.
-    - ⚠️ **Escalate:** `confidence < 0.85` -> Human Review.
+    **Thứ tự ưu tiên quyết định:**
+    1. 🔒 **Hard Policy Override:** Hành động tài chính nhạy cảm (`increase_credit_limit`) **LUÔN** vào **Human-Review Path**.
+    2. ⚡ **Auto-Execution Path:** `confidence >= 0.85` & hành động rủi ro thấp.
+    3. ⚠️ **Escalation Path:** `confidence < 0.85` -> Chuyển sang **Human-Review Path** do thiếu độ tin cậy.
     """)
 
     st.subheader("🎯 Kịch bản mẫu (Quick Presets)")
     preset = st.radio(
         "Chọn kịch bản kiểm thử:",
         options=[
-            "Kịch bản 1: High Risk (Tăng hạn mức tín dụng, Conf 0.96) -> Chặn bởi Hard Rule",
-            "Kịch bản 2: Low Risk High Conf (Gửi Email, Conf 0.92 >= 0.85) -> Auto Execute",
-            "Kịch bản 3: Low Risk Low Conf (Gửi Email, Conf 0.82 < 0.85) -> Escalate sang Review",
+            "Kịch bản 1: Hard Policy Override (Tăng hạn mức, Conf 0.96) -> Human-Review Path",
+            "Kịch bản 2: Auto-Execution Path (Gửi Email, Conf 0.92 >= 0.85) -> Tự động thực thi",
+            "Kịch bản 3: Escalation Path (Gửi Email, Conf 0.82 < 0.85) -> Escalate sang Review",
             "Tùy chỉnh khách hàng (Custom Input)"
         ]
     )
+
 
     st.divider()
     st.caption(f"Session Thread ID: `{st.session_state.thread_id}`")

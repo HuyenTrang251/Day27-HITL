@@ -124,34 +124,43 @@ def evaluate_customer(state: GraphState) -> Dict[str, Any]:
 
 # ==========================================
 # Bước 3: Implement Confidence Routing & Hard Rules
+# Mental Model: Risk Policy Override (Hard Rule) > Confidence Threshold
+# Phân luồng: Auto-Execution Path vs Human-Review / Escalation Path
 # ==========================================
 def route_action(state: GraphState) -> str:
     """
-    Conditional edge phân loại luồng dựa trên 3 quy tắc:
-    1. Rule 1 - Policy Override: 'increase_credit_limit' -> 'execute_high_risk_action' (luôn cần Human Review)
-    2. Rule 2 - Auto-Execute: confidence_score >= 0.85 & low-risk -> 'execute_low_risk_action'
-    3. Rule 3 - Escalate/Suggest: confidence_score < 0.85 -> 'execute_high_risk_action'
+    Conditional edge phân loại luồng dựa trên phân cấp quyết định:
+    1. Hard Policy Rule (Ưu tiên cao nhất - Risk Policy Override):
+       - Nếu action là hành động nhạy cảm/tài chính rủi ro cao ('increase_credit_limit'),
+         LUÔN chuyển sang Human-Review Path ('execute_high_risk_action') bất kể confidence score.
+    2. Confidence Threshold (Áp dụng khi không vi phạm Hard Policy):
+       - Rule 2 (Auto-Execution Path): Nếu confidence_score >= 0.85 & action rủi ro thấp -> 'execute_low_risk_action'.
+       - Rule 3 (Escalation / Human-Review Path): Nếu confidence_score < 0.85 -> chuyển sang
+         'execute_high_risk_action' (bản chất là Escalation do độ tin cậy thấp cần người kiểm tra).
     """
     action = state.get("proposed_action", "")
     confidence = float(state.get("confidence_score", 0.0))
 
-    # Rule 1: Hard Policy Rule - Hành động tài chính rủi ro cao không được phép bypass
+    # 1. Hard Policy Rule: Không cho phép LLM bypass các hành động tài chính trọng yếu
     if "increase_credit_limit" in action or action == "increase_credit_limit":
         return "execute_high_risk_action"
 
-    # Rule 2: Tự động thực thi khi action rủi ro thấp và độ tin cậy cao
+    # 2. Confidence Threshold Routing
     if confidence >= 0.85:
-        return "execute_low_risk_action"
+        return "execute_low_risk_action"  # Auto-execution path
 
-    # Rule 3: Escalate sang Human Review khi confidence < 0.85
-    return "execute_high_risk_action"
+    # 3. Escalation path (khi confidence chưa đạt ngưỡng an toàn 0.85)
+    return "execute_high_risk_action"  # Human-review / Escalation path
 
 
 # ==========================================
 # Bước 4 & 6: Action Execution Nodes & Audit Log
 # ==========================================
 def execute_low_risk_action(state: GraphState) -> Dict[str, Any]:
-    """Node tự động thực thi các hành động rủi ro thấp và ghi nhận vào audit log."""
+    """
+    Auto-Execution Path Node:
+    Tự động thực thi các hành động thỏa mãn điều kiện an toàn và ghi nhận vào audit log.
+    """
     action = state.get("proposed_action", "send_email")
     confidence = float(state.get("confidence_score", 1.0))
 
@@ -171,8 +180,14 @@ def execute_low_risk_action(state: GraphState) -> Dict[str, Any]:
 
 def execute_high_risk_action(state: GraphState) -> Dict[str, Any]:
     """
-    Node thực thi các hành động rủi ro cao sau khi được Human Review qua Streamlit.
-    Kiểm tra state['human_decision']: 'approve', 'reject', hoặc 'edit'.
+    Human-Review / Escalation Path Execution Node:
+    Node này được cấu hình `interrupt_before`. Graph sẽ TẠM DỪNG ngay trước khi node này chạy.
+    Khi con người đưa ra quyết định (Approve / Reject / Edit) trên UI và resume graph,
+    node này sẽ được thực thi để:
+    - Approve: Thực thi proposed action ban đầu.
+    - Reject: Hủy bỏ (Abort) hành động, không tạo side-effect.
+    - Edit: Thực thi action đã được con người chỉnh sửa tham số.
+    - Ghi nhận đầy đủ vết duyệt vào Audit Trail.
     """
     decision = state.get("human_decision", "reject")
     action = state.get("proposed_action", "unknown")
@@ -191,6 +206,7 @@ def execute_high_risk_action(state: GraphState) -> Dict[str, Any]:
     return {
         "human_decision": decision
     }
+
 
 
 # ==========================================
